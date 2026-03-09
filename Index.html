@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="pt-pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title id="site-title-tab">Painel VIP Cloud</title>
+    <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/1055/1055666.png">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+    <style>
+        :root {
+            --primary: #6366f1; --secondary: #10b981; --danger: #ef4444; --warning: #f59e0b;
+            --bg: #0f172a; --card-bg: #1e293b; --card-border: rgba(255, 255, 255, 0.08);
+            --text-main: #f1f5f9; --text-dim: #94a3b8;
+        }
+
+        * { box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+        body { background: var(--bg); color: var(--text-main); margin: 0; min-height: 100vh; padding-bottom: 110px; overflow-x: hidden; }
+
+        /* TELA DE LOGIN */
+        #login-screen { position: fixed; inset: 0; background: var(--bg); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .login-box { background: var(--card-bg); width: 100%; max-width: 380px; padding: 40px; border-radius: 32px; border: 1px solid var(--card-border); text-align: center; box-shadow: 0 25px 50px rgba(0,0,0,0.5); }
+
+        /* CONTEÚDO APP */
+        #main-content { display: none; }
+        header { padding: 25px 20px; text-align: center; background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 50; border-bottom: 1px solid var(--card-border); display: flex; justify-content: space-between; align-items: center; }
+        header h1 { margin: 0; font-size: 1.4rem; font-weight: 700; color: #fff; }
+
+        nav { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); width: 92%; max-width: 500px; background: rgba(30, 41, 59, 0.95); backdrop-filter: blur(20px); display: flex; justify-content: space-around; padding: 12px 10px; border-radius: 24px; border: 1px solid var(--card-border); z-index: 100; }
+        nav button { background: none; border: none; color: var(--text-dim); font-size: 1.1rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px; position: relative; min-width: 60px; }
+        nav button.active { color: var(--primary); }
+        nav button span { font-size: 0.6rem; font-weight: 600; text-transform: uppercase; }
+
+        .container { padding: 20px; max-width: 600px; margin: auto; display: none; }
+        .container.active { display: block; animation: slideUp 0.4s ease; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 30px; }
+        .stat-card { background: var(--card-bg); padding: 18px 15px; border-radius: 20px; border: 1px solid var(--card-border); text-align: center; }
+        .stat-card h4 { margin: 0; font-size: 0.65rem; color: var(--text-dim); text-transform: uppercase; }
+        .stat-card p { margin: 8px 0 0; font-size: 1.3rem; font-weight: 700; }
+
+        .card { background: var(--card-bg); padding: 16px; border-radius: 20px; margin-bottom: 14px; border: 1px solid var(--card-border); cursor: pointer; }
+        .vencido-card { border-left: 4px solid var(--danger) !important; }
+        
+        input, select { width: 100%; padding: 14px; border-radius: 14px; border: 1px solid var(--card-border); background: rgba(15, 23, 42, 0.6); color: white; margin-bottom: 12px; outline: none; }
+        .btn-main { width: 100%; padding: 16px; border-radius: 16px; border: none; background: var(--primary); color: white; font-weight: 700; cursor: pointer; }
+        .btn-action { padding: 10px; border-radius: 10px; border: none; font-size: 0.8rem; cursor: pointer; flex: 1; color: white; font-weight: 600; }
+
+        .status-pill { font-size: 0.7rem; padding: 4px 10px; border-radius: 10px; font-weight: 800; }
+        .vencido-pill { background: rgba(239, 68, 68, 0.15); color: var(--danger); }
+        .vencendo-pill { background: rgba(245, 158, 11, 0.15); color: var(--warning); }
+    </style>
+</head>
+<body>
+
+<div id="login-screen">
+    <div class="login-box">
+        <i class="fa-solid fa-lock" style="font-size: 3rem; color: var(--primary); margin-bottom: 20px;"></i>
+        <h2 style="margin-bottom: 25px;">Acesso Restrito</h2>
+        <input type="text" id="login-user" placeholder="Usuário" style="text-align: center;">
+        <input type="password" id="login-pass" placeholder="Senha" style="text-align: center;">
+        <button class="btn-main" onclick="entrar()">Entrar no Painel</button>
+        <p id="error-msg" style="color:var(--danger); margin-top:15px; font-size:0.8rem; display:none;">Credenciais incorretas!</p>
+    </div>
+</div>
+
+<div id="main-content">
+    <header>
+        <h1 id="display-site-name">Painel VIP</h1>
+        <button onclick="sair()" style="background:none; border:none; color:var(--text-dim); cursor:pointer"><i class="fa-solid fa-power-off"></i></button>
+    </header>
+
+    <div id="dash" class="container active">
+        <div class="stats-grid">
+            <div class="stat-card"><h4>Saldo</h4><p id="saldo-txt" style="color:var(--secondary)">R$ 0,00</p></div>
+            <div class="stat-card"><h4>Clientes</h4><p id="count-txt">0</p></div>
+            <div class="stat-card" onclick="updateStock('Unitv')"><h4>UniTV</h4><p id="stk-unitv">0</p></div>
+            <div class="stat-card" onclick="updateStock('IPTV')"><h4>IPTV</h4><p id="stk-iptv">0</p></div>
+        </div>
+        <div id="alert-list"></div>
+    </div>
+
+    <div id="list" class="container">
+        <button class="btn-main" onclick="toggleForm()"><i class="fa-solid fa-plus"></i> Novo Cliente</button>
+        <div id="form-box" class="card" style="display:none; margin-top:20px;">
+            <input type="text" id="c-name" placeholder="Nome">
+            <input type="tel" id="c-tel" placeholder="WhatsApp">
+            <div style="display:flex; gap:10px">
+                <input type="text" id="c-user" placeholder="User">
+                <input type="text" id="c-pass" placeholder="Senha">
+            </div>
+            <div style="display:flex; gap:10px">
+                <select id="c-srv" style="flex:2"><option value="Unitv">Unitv</option><option value="IPTV">IPTV</option></select>
+                <input type="number" id="c-price" value="35" style="flex:1">
+            </div>
+            <input type="date" id="c-date">
+            <button class="btn-main" onclick="saveClient()">Gravar</button>
+        </div>
+        <div id="full-list" style="margin-top:20px"></div>
+    </div>
+
+    <nav>
+        <button onclick="tab('dash')" id="nav-dash" class="active"><i class="fa-solid fa-house"></i><span>Início</span></button>
+        <button onclick="tab('list')" id="nav-list"><i class="fa-solid fa-users"></i><span>Clientes</span></button>
+    </nav>
+</div>
+
+<script>
+    // Configurações do Firebase extraídas da tua API
+    const firebaseConfig = {
+        apiKey: "AIzaSyAeSi28GXIp9mu40qM2E7v2Cll8T-84__E",
+        authDomain: "gestao-8cb62.firebaseapp.com",
+        projectId: "gestao-8cb62",
+        storageBucket: "gestao-8cb62.firebasestorage.app",
+        messagingSenderId: "514364848696",
+        appId: "1:514364848696:web:ecd20e34eeb9b7802984cd"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    let userUID = null;
+    let currentData = { clientes: [], stock: {Unitv:0, IPTV:0}, balance: 0 };
+
+    async function entrar() {
+        const u = document.getElementById('login-user').value;
+        const p = document.getElementById('login-pass').value;
+        const err = document.getElementById('error-msg');
+        
+        try {
+            // Se o usuário digitado for o teu email mestre, entra direto
+            const login = (u === "gouzza968@gmail.com") ? u : u + "@painelvip.com";
+            await auth.signInWithEmailAndPassword(login, p);
+            err.style.display = 'none';
+        } catch (e) {
+            err.style.display = 'block';
+        }
+    }
+
+    function sair() { auth.signOut(); }
+
+    auth.onAuthStateChanged(user => {
+        if(user) {
+            userUID = user.uid;
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('main-content').style.display = 'block';
+            sync();
+        } else {
+            document.getElementById('login-screen').style.display = 'flex';
+            document.getElementById('main-content').style.display = 'none';
+        }
+    });
+
+    function sync() {
+        db.collection("usuarios").doc(userUID).onSnapshot((doc) => {
+            if(doc.exists) { currentData = doc.data(); render(); }
+            else { db.collection("usuarios").doc(userUID).set(currentData); }
+        });
+    }
+
+    function render() {
+        document.getElementById('saldo-txt').innerText = `R$ ${currentData.balance.toFixed(2)}`;
+        document.getElementById('stk-unitv').innerText = currentData.stock.Unitv;
+        document.getElementById('stk-iptv').innerText = currentData.stock.IPTV;
+        document.getElementById('count-txt').innerText = currentData.clientes.length;
+
+        const alerts = document.getElementById('alert-list');
+        const full = document.getElementById('full-list');
+        alerts.innerHTML = ''; full.innerHTML = '';
+
+        currentData.clientes.forEach(c => {
+            const diff = Math.ceil((new Date(c.date) - new Date().setHours(0,0,0,0)) / 86400000);
+            const card = `
+                <div class="card ${diff <= 0 ? 'vencido-card' : ''}" onclick="toggleDet('${c.id}')">
+                    <div style="display:flex; justify-content:space-between">
+                        <b>${c.name}</b>
+                        <span class="status-pill ${diff <= 0 ? 'vencido-pill' : 'vencendo-pill'}">${diff <= 0 ? 'Vencido' : diff + ' dias'}</span>
+                    </div>
+                    <div id="det-${c.id}" style="display:none; margin-top:10px; border-top:1px solid var(--card-border); padding-top:10px">
+                        <p style="font-size:0.8rem">User: ${c.user} | Senha: ${c.pass}</p>
+                        <div style="display:flex; gap:8px">
+                            <button class="btn-action" style="background:var(--secondary)" onclick="event.stopPropagation(); renovar('${c.id}')">+30d</button>
+                            <button class="btn-action" style="background:var(--danger)" onclick="event.stopPropagation(); del('${c.id}')">Remover</button>
+                        </div>
+                    </div>
+                </div>`;
+            if(diff <= 20) alerts.innerHTML += card;
+            full.innerHTML += card;
+        });
+    }
+
+    async function saveClient() {
+        const nc = { id: 'id' + Date.now(), name: document.getElementById('c-name').value, tel: document.getElementById('c-tel').value, user: document.getElementById('c-user').value, pass: document.getElementById('c-pass').value, srv: document.getElementById('c-srv').value, price: parseFloat(document.getElementById('c-price').value), date: document.getElementById('c-date').value };
+        currentData.clientes.push(nc);
+        await db.collection("usuarios").doc(userUID).update({ clientes: currentData.clientes });
+        toggleForm();
+    }
+
+    async function renovar(id) {
+        const i = currentData.clientes.findIndex(x => x.id === id);
+        const c = currentData.clientes[i];
+        if(currentData.stock[c.srv] <= 0) return alert("Sem créditos!");
+        currentData.stock[c.srv]--;
+        currentData.balance += c.price;
+        let d = new Date(c.date); d.setDate(d.getDate() + 30);
+        c.date = d.toISOString().split('T')[0];
+        await db.collection("usuarios").doc(userUID).update(currentData);
+    }
+
+    async function del(id) {
+        if(confirm("Apagar cliente?")) {
+            currentData.clientes = currentData.clientes.filter(x => x.id !== id);
+            await db.collection("usuarios").doc(userUID).update({ clientes: currentData.clientes });
+        }
+    }
+
+    function tab(t) { document.querySelectorAll('.container').forEach(c => c.classList.remove('active')); document.getElementById(t).classList.add('active'); }
+    function toggleForm() { const f = document.getElementById('form-box'); f.style.display = f.style.display === 'none' ? 'block' : 'none'; }
+    function toggleDet(id) { const d = document.getElementById('det-'+id); d.style.display = d.style.display === 'none' ? 'block' : 'none'; }
+    
+    async function updateStock(srv) {
+        const q = prompt(`Estoque ${srv}:`, currentData.stock[srv]);
+        if(q !== null) { currentData.stock[srv] = parseInt(q); await db.collection("usuarios").doc(userUID).update({ stock: currentData.stock }); }
+    }
+</script>
+</body>
+</html>
